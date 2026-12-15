@@ -17,6 +17,7 @@ import { isHistoryTailSlice } from "../chatHistoryCache";
 import { isShellInput } from "../inputModes";
 import { fileCompletionInsertText } from "../promptCompletions";
 import { SessionSocket, type GlobalSessionEvent, type SessionConnectionState, type SessionUiEvent } from "../sessionSocket";
+import { completionSound } from "../completionSound";
 import { isArchivableSessionInfo, isTransientNewSessionInfo } from "../sessionPersistence";
 import { isSessionActive } from "../../../shared/activity";
 import type { PromptAttachmentDelivery, SessionNotificationInboxEvent, SessionStartupProgressEvent } from "../../../shared/apiTypes";
@@ -2400,6 +2401,7 @@ export class SessionController {
     this.flushPendingUpdates();
     if (event.type === "dialog.opened") {
       this.applyOpenedDialog(event.dialog);
+      completionSound.notifyAttention({ sessionId: event.dialog.sessionId, isCurrentSession: true });
       return;
     }
     if (event.type === "dialog.closed") {
@@ -2523,6 +2525,7 @@ export class SessionController {
     if (pending.discarded || this.getState().selectedSession?.id !== pending.tempId) return;
     if (event.type === "dialog.opened") {
       this.applyOpenedDialog(event.dialog);
+      completionSound.notifyAttention({ sessionId: event.dialog.sessionId, isCurrentSession: true });
       return;
     }
     if (event.type === "dialog.closed") {
@@ -2766,4 +2769,3 @@ function isHighFrequencyTranscriptEvent(event: SessionUiEvent): boolean {
 function isSessionNotFoundError(error: unknown): boolean {
   return error instanceof Error && error.message.toLowerCase().includes("session not found");
 }
-

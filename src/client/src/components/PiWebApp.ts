@@ -50,6 +50,7 @@ import { sessionCleanupRequestKey } from "../sessionCleanupUi";
 import { sessionCleanupMessages } from "../sessionCleanupMessages";
 import { selectedNotificationView } from "../sessionNotifications";
 import { SessionUnreadController, type SessionUnreadCompletion } from "../sessionUnread";
+import { completionSound } from "../completionSound";
 import { sessionNotices } from "../plugins/core/notices";
 import type { SessionNoticeDismissDetail } from "./SessionNoticesPanel";
 import { RealtimeSocket, type BrowserRealtimeEvent } from "../sessionSocket";
@@ -751,6 +752,7 @@ export class PiWebApp extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    completionSound.attachUnlockListeners();
     this.stylesheetRuntime.connect(this.ownerDocument);
     claimStartupDocument();
     void this.declarativeThemesReady.then(async (catalog) => {
@@ -836,6 +838,7 @@ export class PiWebApp extends LitElement {
     this.cancelSelectedChatLoad();
     this.cancelWorkspaceDeletionRefresh();
     this.clearPendingRemoteRouteRestore();
+    completionSound.detachUnlockListeners();
     super.disconnectedCallback();
   }
 
@@ -2174,13 +2177,33 @@ export class PiWebApp extends LitElement {
   private handleMachineActivityEvent(machineId: string, event: BrowserRealtimeEvent): void {
     if (event.type === "session-pins.changed") {
       void this.navigationOrder.load({ kind: "sessionPins", machineId, projectId: event.projectId, workspaceId: event.workspaceId }).catch(() => undefined);
-    } else if (event.type === "sessions.unread") this.sessionUnread.applyEvent(machineId, event);
+    } else if (event.type === "sessions.unread") {
+      this.sessionUnread.applyEvent(machineId, event);
+      if (event.unread !== null) {
+        completionSound.notifyCompletion({
+          machineId,
+          sessionId: event.sessionId,
+          completionOrder: event.unread.completionOrder,
+          isCurrentSession: false,
+        });
+      }
+    }
     else if (event.type === "machine.status") this.machineStatus.apply(machineId, event.status);
   }
 
   private handleRealtimeEvent(machineId: string, event: BrowserRealtimeEvent): void {
     if (event.type === "session-pins.changed") this.handleMachineActivityEvent(machineId, event);
-    else if (event.type === "sessions.unread") this.sessionUnread.applyEvent(machineId, event);
+    else if (event.type === "sessions.unread") {
+      this.sessionUnread.applyEvent(machineId, event);
+      if (event.unread !== null) {
+        completionSound.notifyCompletion({
+          machineId,
+          sessionId: event.sessionId,
+          completionOrder: event.unread.completionOrder,
+          isCurrentSession: selectedMachineId(this.state) === machineId && this.state.selectedSession?.id === event.sessionId,
+        });
+      }
+    }
     else if (event.type === "notices.updated") this.serverNotices.applyEvent(machineId, event);
     else if (event.type === "machine.status") this.machineStatus.apply(machineId, event.status);
     else if (event.type === "workspaces.changed") {
@@ -2191,7 +2214,14 @@ export class PiWebApp extends LitElement {
     } else {
       if (event.type === "status.update" || event.type === "activity.update") {
         const idleSessionId = this.sessionWorkTransitions.observe(machineId, event);
-        if (idleSessionId !== undefined) this.invalidateFilesForSessionActivity(machineId, idleSessionId);
+        if (idleSessionId !== undefined) {
+          this.invalidateFilesForSessionActivity(machineId, idleSessionId);
+          completionSound.notifyCompletion({
+            machineId,
+            sessionId: idleSessionId,
+            isCurrentSession: selectedMachineId(this.state) === machineId && this.state.selectedSession?.id === idleSessionId,
+          });
+        }
       }
       this.sessions.applyGlobalEvent(event);
     }

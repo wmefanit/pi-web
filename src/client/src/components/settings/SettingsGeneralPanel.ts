@@ -10,6 +10,7 @@ import { uiFormStyles } from "../ui/formStyles";
 import { uiSettingsStyles } from "../ui/settingsStyles";
 import "./SettingsPanelFrame";
 import "./SettingsLocalizationPanel";
+import "./SettingsCompletionSoundPanel";
 import type { SettingsNotice } from "./SettingsPanelFrame";
 import { overlayPiWebConfig } from "../../../../shared/configResolution";
 import { enforcedSetting, explicitConfigUpdate, resetConfigUpdate, settingControls, type ResetSettings } from "./settingsConfigUpdate";
@@ -124,6 +125,7 @@ export class SettingsGeneralPanel extends LitElement {
         <div class="settings-sections ui-settings-list">
           <slot name="appearance"></slot>
           <settings-localization-panel .configResponse=${this.configResponse}></settings-localization-panel>
+          <settings-completion-sound-panel></settings-completion-sound-panel>
           ${this.renderChatDisplaySettings()}
           ${this.renderGatewayServerSettings()}
           ${this.renderSelectedMachineAccessSettings()}
